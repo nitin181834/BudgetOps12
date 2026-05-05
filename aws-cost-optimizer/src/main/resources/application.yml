@@ -1,0 +1,111 @@
+spring:
+  application:
+    name: aws-cost-optimizer
+
+  datasource:
+    url: jdbc:h2:mem:optimizer;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# AWS Configuration
+aws:
+  region: us-east-1
+  # Credentials will be picked from:
+  # 1. Environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)
+  # 2. AWS credentials file (~/.aws/credentials)
+  # 3. EC2 instance profile
+  # 4. ECS task role
+  analysis:
+    lookback-days: 30  # Historical data lookback period
+    parallel-threads: 10  # Concurrent AWS API calls
+    cache-ttl: 300  # Cache results for 5 minutes
+
+# Optimization Engine Configuration
+optimizer:
+  confidence:
+    min-threshold: 60.0  # Minimum confidence score to show recommendations
+    high-threshold: 85.0  # High confidence threshold
+
+  cost:
+    min-monthly-savings: 10.0  # Minimum monthly savings to recommend (USD)
+    currency: USD
+
+  safety:
+    dry-run-default: true  # Default to dry-run mode
+    snapshot-before-change: true  # Always create snapshots
+    rollback-retention-days: 7
+
+  execution:
+    max-concurrent-operations: 5
+    timeout-minutes: 30
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.fico.aws.optimizer: DEBUG
+    software.amazon.awssdk: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/aws-optimizer.log
+
+# Machine Learning Configuration
+ml:
+  enabled: true  # Master switch for all ML features
+
+  time-series-forecast:
+    enabled: true
+    forecast-days: 7  # Predict next 7 days
+    min-data-points: 168  # 7 days minimum history (hourly data)
+    seasonality-threshold: 0.5  # Autocorrelation threshold for seasonal pattern
+
+  anomaly-detection:
+    enabled: true
+    algorithm: ISOLATION_FOREST
+    num-trees: 100
+    subsample-size: 256
+    anomaly-threshold: 0.6  # Score above this = anomaly
+
+  confidence-prediction:
+    enabled: true
+    blend-weight: 0.3  # 30% ML, 70% rule-based
+    min-training-samples: 100
+    retrain-interval-hours: 24
+    retrain-cron: "0 0 2 * * ?"  # Daily at 2 AM
+
+  models:
+    storage-path: ./ml-models  # Local storage for ML model weights
+    auto-save: true
+    checkpoint-interval-hours: 6
+    load-pretrained: true  # Load existing models on startup
+
+# Swagger/OpenAPI
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha

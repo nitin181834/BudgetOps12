@@ -1,0 +1,88 @@
+<div class="login-container">
+  <div class="login-card">
+    <!-- Logo/Title -->
+    <div class="login-header">
+      <div class="logo">
+        <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+          <circle cx="30" cy="30" r="28" stroke="#FF9900" stroke-width="3"/>
+          <path d="M20 30 L30 40 L45 20" stroke="#FF9900" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1>AWS Cost Optimizer</h1>
+      <p class="subtitle">Intelligent Cost Optimization Engine</p>
+    </div>
+
+    <!-- SSO Login Button -->
+    <div class="login-body">
+      <button
+        class="sso-button"
+        (click)="loginWithSSO()"
+        [disabled]="isLoading"
+        [class.loading]="isLoading">
+        <span class="button-content" *ngIf="!isLoading">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10S15.523 0 10 0zm4.5 14h-9v-1.5h9V14zm0-3h-9V9.5h9V11zm0-3h-9V6.5h9V8z"/>
+          </svg>
+          Sign in with AWS SSO
+        </span>
+        <span class="spinner" *ngIf="isLoading"></span>
+      </button>
+
+      <!-- Error Message -->
+      <div class="error-message" *ngIf="authService.ssoError()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="#dc3545" stroke-width="2"/>
+          <path d="M12 8v4M12 16h.01" stroke="#dc3545" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="error-text">{{ authService.ssoError() }}</div>
+      </div>
+
+      <!-- Mock Auth Notice -->
+      <div class="info-box mock-mode" *ngIf="isMockMode">
+        <div class="info-header">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+            <circle cx="10" cy="10" r="8" fill="#10b981" opacity="0.2"/>
+            <path d="M6 10l3 3 5-6" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Demo Mode Active</span>
+        </div>
+        <p class="mock-description">
+          Running in development mode with mock authentication. Click "Sign in with AWS SSO" to proceed without real AWS credentials.
+        </p>
+        <p class="mock-note">
+          To use real AWS Cognito, set <code>useMockAuth: false</code> in environment.ts
+        </p>
+      </div>
+
+      <!-- Info Box -->
+      <div class="info-box" *ngIf="!isMockMode">
+        <div class="info-header">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+            <circle cx="10" cy="10" r="8" fill="#0066cc" opacity="0.2"/>
+            <path d="M10 6v4M10 14h.01" stroke="#0066cc" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Requirements</span>
+        </div>
+        <ul class="info-list">
+          <li>✓ AWS Cognito User Pool configured</li>
+          <li>✓ Valid AWS SSO credentials</li>
+          <li>✓ Appropriate IAM permissions</li>
+          <li>✓ Network access to AWS services</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="login-footer">
+      <p>Need help? Contact your AWS administrator</p>
+      <p class="version">v1.0.0</p>
+    </div>
+  </div>
+
+  <!-- Background Animation -->
+  <div class="background-animation">
+    <div class="circle circle-1"></div>
+    <div class="circle circle-2"></div>
+    <div class="circle circle-3"></div>
+  </div>
+</div>

@@ -1,0 +1,152 @@
+<div class="selection-container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-content">
+      <h1>Select AWS Account & Profile</h1>
+      <p class="subtitle">Choose the account and profile you want to analyze</p>
+    </div>
+    <button class="logout-button" (click)="logout()">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+        <path d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 11-2 0V4H5v12h10v-2a1 1 0 112 0v3a1 1 0 01-1 1H4a1 1 0 01-1-1V3z"/>
+        <path d="M13 10a1 1 0 00-1 1v2H7a1 1 0 100 2h5v2a1 1 0 001.707.707l3-3a1 1 0 000-1.414l-3-3A1 1 0 0013 10z"/>
+      </svg>
+      Logout
+    </button>
+  </div>
+
+  <!-- User Info -->
+  <div class="user-info" *ngIf="authService.currentUser()">
+    <div class="user-avatar">
+      {{ authService.currentUser()?.username?.charAt(0).toUpperCase() || 'U' }}
+    </div>
+    <div class="user-details">
+      <div class="user-name">{{ authService.currentUser()?.username }}</div>
+      <div class="user-email">Authenticated via AWS SSO</div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-container" *ngIf="isLoading">
+    <div class="spinner"></div>
+    <p>Loading AWS accounts from SSO session...</p>
+  </div>
+
+  <!-- Error State -->
+  <div class="error-container" *ngIf="errorMessage && !isLoading">
+    <div class="error-card">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="28" stroke="#dc3545" stroke-width="2"/>
+        <path d="M32 20v16M32 44h.01" stroke="#dc3545" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h2>Failed to Load Accounts</h2>
+      <p>{{ errorMessage }}</p>
+      <button class="retry-button" (click)="retry()">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z"/>
+        </svg>
+        Retry
+      </button>
+    </div>
+  </div>
+
+  <!-- Selection Cards -->
+  <div class="selection-content" *ngIf="!isLoading && !errorMessage">
+    <!-- Account Selection -->
+    <div class="selection-section">
+      <h2>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        Select AWS Account ({{ availableAccounts.length }} available)
+      </h2>
+      <div class="cards-grid">
+        <div
+          *ngFor="let account of availableAccounts"
+          class="card"
+          [class.selected]="selectedAccount?.accountId === account.accountId"
+          (click)="selectAccount(account)">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#FF9900" opacity="0.1"/>
+              <path d="M16 8L8 12v8c0 5 3.5 7.5 8 8 4.5-.5 8-3 8-8v-8l-8-4z" stroke="#FF9900" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-title">{{ account.accountName }}</div>
+            <div class="card-subtitle">{{ account.accountId }}</div>
+            <div class="card-badge">{{ account.role }}</div>
+          </div>
+          <div class="check-icon" *ngIf="selectedAccount?.accountId === account.accountId">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" fill="#10b981"/>
+              <path d="M8 12l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Profile Selection -->
+    <div class="selection-section">
+      <h2>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        Select AWS Profile ({{ availableProfiles.length }} available)
+      </h2>
+      <div class="cards-grid">
+        <div
+          *ngFor="let profile of availableProfiles"
+          class="card"
+          [class.selected]="selectedProfile?.profileName === profile.profileName"
+          (click)="selectProfile(profile)">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#0066cc" opacity="0.1"/>
+              <path d="M16 6v20M8 10l8-4 8 4M8 22l8 4 8-4" stroke="#0066cc" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-title">{{ profile.profileName }}</div>
+            <div class="card-subtitle">{{ profile.region }}</div>
+          </div>
+          <div class="check-icon" *ngIf="selectedProfile?.profileName === profile.profileName">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" fill="#10b981"/>
+              <path d="M8 12l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="actions" *ngIf="!isLoading && !errorMessage">
+    <button
+      class="proceed-button"
+      [disabled]="!selectedAccount || !selectedProfile || isProceeding"
+      (click)="proceed()">
+      <span *ngIf="!isProceeding">
+        Proceed to Dashboard
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M10 3l7 7-7 7v-5H3V8h7V3z"/>
+        </svg>
+      </span>
+      <span class="spinner" *ngIf="isProceeding"></span>
+    </button>
+  </div>
+
+  <!-- Info Message -->
+  <div class="info-message" *ngIf="selectedAccount && selectedProfile">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+      <circle cx="10" cy="10" r="8" fill="#0066cc" opacity="0.2"/>
+      <path d="M10 6v4M10 14h.01" stroke="#0066cc" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <span>
+      You will analyze <strong>{{ selectedAccount.accountName }}</strong> using <strong>{{ selectedProfile.profileName }}</strong> profile in <strong>{{ selectedProfile.region }}</strong>
+    </span>
+  </div>
+</div>

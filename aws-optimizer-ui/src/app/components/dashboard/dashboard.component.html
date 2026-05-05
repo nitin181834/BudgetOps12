@@ -1,0 +1,537 @@
+<div class="dashboard-container">
+  <!-- Header -->
+  <div class="dashboard-header">
+    <div class="header-content">
+      <h1>AWS Cost Optimizer Dashboard</h1>
+      <div class="account-info" *ngIf="authService.selectedAccount() && authService.selectedProfile()">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M10 2L2 6v6c0 5 3.5 7.5 8 8 4.5-.5 8-3 8-8V6l-8-4z" stroke="#FF9900" stroke-width="2"/>
+        </svg>
+        <span class="account-name">{{ authService.selectedAccount()?.accountName }}</span>
+        <span class="separator">|</span>
+        <span class="profile-name">{{ authService.selectedProfile()?.profileName }}</span>
+        <span class="region">({{ authService.selectedProfile()?.region }})</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="change-account-button" (click)="changeAccount()">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+          <path d="M9 1L1 5v5c0 4.5 3 6.75 8 7.25 5-.5 8-2.75 8-7.25V5l-8-4z"/>
+        </svg>
+        Change Account
+      </button>
+      <button class="logout-button" (click)="logout()">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+          <path d="M8 8a1 1 0 00-1 1v1H3a1 1 0 100 2h4v1a1 1 0 001.707.707l2-2a1 1 0 000-1.414l-2-2A1 1 0 008 8z"/>
+        </svg>
+        Logout
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-container" *ngIf="isLoading">
+    <div class="spinner"></div>
+    <p>Analyzing AWS resources...</p>
+  </div>
+
+  <!-- Error State -->
+  <div class="error-container" *ngIf="errorMessage && !isLoading">
+    <div class="error-card">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="24" r="20" stroke="#dc3545" stroke-width="2"/>
+        <path d="M24 16v12M24 32h.01" stroke="#dc3545" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h2>Unable to Load Data</h2>
+      <p>{{ errorMessage }}</p>
+      <button class="retry-button" (click)="loadDashboardData()">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M4 2v6h6M16 18v-6h-6"/>
+          <path d="M4 8a8 8 0 0114.32-4.32M16 12a8 8 0 01-14.32 4.32" stroke="currentColor" stroke-width="2" fill="none"/>
+        </svg>
+        Retry
+      </button>
+      <div class="error-hint">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <circle cx="8" cy="8" r="7" fill="#0066cc" opacity="0.2"/>
+          <path d="M8 4v4M8 11h.01" stroke="#0066cc" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span>Make sure the backend is running at <strong>http://localhost:8085</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard Content -->
+  <div class="dashboard-content" *ngIf="!isLoading && !errorMessage && analysisData">
+    <!-- Summary Cards -->
+    <div class="summary-section">
+      <h2>Cost Analysis Summary</h2>
+      <div class="summary-cards">
+        <div class="summary-card cost-card">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#10b981" opacity="0.1"/>
+              <path d="M16 8v16M10 14l6-6 6 6" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-label">Total Monthly Cost</div>
+            <div class="card-value">{{ formatCurrency(totalMonthlyCost) }}</div>
+          </div>
+        </div>
+
+        <div class="summary-card savings-card">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#FF9900" opacity="0.1"/>
+              <path d="M8 16h16M16 8l8 8-8 8" stroke="#FF9900" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-label">Potential Savings</div>
+            <div class="card-value">{{ formatCurrency(potentialSavings) }}</div>
+            <div class="card-percentage">{{ savingsPercentage.toFixed(1) }}% reduction</div>
+          </div>
+        </div>
+
+        <div class="summary-card resources-card">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#0066cc" opacity="0.1"/>
+              <rect x="8" y="8" width="16" height="16" rx="2" stroke="#0066cc" stroke-width="2"/>
+              <path d="M12 14h8M12 18h5" stroke="#0066cc" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-label">Resources Analyzed</div>
+            <div class="card-value">{{ formatNumber(totalResourcesAnalyzed) }}</div>
+          </div>
+        </div>
+
+        <div class="summary-card recommendations-card">
+          <div class="card-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="#8b5cf6" opacity="0.1"/>
+              <path d="M16 12v8M12 16h8" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="16" cy="16" r="10" stroke="#8b5cf6" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-label">Recommendations</div>
+            <div class="card-value">{{ formatNumber(recommendationsData?.recommendations?.length || 0) }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resource Breakdown -->
+    <div class="resource-section">
+      <h2>Resource Breakdown</h2>
+      <div class="resource-grid">
+        <div class="resource-card" *ngFor="let resource of resourceBreakdown">
+          <div class="resource-header">
+            <div class="resource-type">{{ resource.resourceType }}</div>
+            <div class="resource-count">{{ resource.count }} instances</div>
+          </div>
+          <div class="resource-metrics">
+            <div class="metric">
+              <span class="metric-label">Current Cost</span>
+              <span class="metric-value">{{ formatCurrency(resource.currentCost) }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Potential Savings</span>
+              <span class="metric-value savings">{{ formatCurrency(resource.potentialSavings) }}</span>
+            </div>
+          </div>
+          <div class="resource-progress">
+            <div class="progress-bar">
+              <div class="progress-fill" [style.width.%]="(resource.potentialSavings / resource.currentCost) * 100"></div>
+            </div>
+            <span class="progress-label">{{ ((resource.potentialSavings / resource.currentCost) * 100).toFixed(1) }}% savings opportunity</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="recommendations-section" *ngIf="recommendations.length">
+      <h2>Top Recommendations</h2>
+      <div class="recommendations-grid">
+        <div class="recommendation-card"
+             *ngFor="let rec of recommendations"
+             [class.high-confidence]="getConfidenceScore(rec) >= 80"
+             [class.medium-confidence]="getConfidenceScore(rec) >= 50 && getConfidenceScore(rec) < 80"
+             [class.low-confidence]="getConfidenceScore(rec) < 50">
+          <div class="recommendation-header">
+            <div class="recommendation-badge" [class]="'badge-' + rec.optimizationType.toLowerCase()">
+              {{ rec.optimizationType }}
+            </div>
+            <div class="confidence-score">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 2l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z"/>
+              </svg>
+              {{ getConfidenceScore(rec) }}% confidence
+            </div>
+          </div>
+          <div class="recommendation-content">
+            <h3>{{ rec.title }}</h3>
+            <p>{{ rec.description }}</p>
+            <div class="recommendation-details">
+              <div class="detail-item">
+                <span class="detail-label">Resource:</span>
+                <span class="detail-value">{{ rec.resourceId }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Estimated Savings:</span>
+                <span class="detail-value savings">{{ formatCurrency(rec.monthlySavings) }}/month</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Risk Level:</span>
+                <span class="detail-value">{{ rec.riskLevel }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Priority:</span>
+                <span class="detail-value">{{ rec.priority }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="recommendation-actions">
+            <button class="action-button primary" (click)="viewDetails(rec)">View Details</button>
+            <button class="action-button secondary" (click)="simulate(rec)">Simulate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" *ngIf="!recommendations.length && !isLoading">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="28" stroke="#d1d5db" stroke-width="2"/>
+        <path d="M32 20v16M32 44h.01" stroke="#d1d5db" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h3>No Recommendations Available</h3>
+      <p>We couldn't find any cost optimization opportunities at this time.</p>
+    </div>
+  </div>
+</div>
+
+<!-- View Details Modal -->
+<app-modal
+  [isOpen]="isDetailsModalOpen"
+  [title]="'Recommendation Details'"
+  [size]="'large'"
+  (closeModal)="closeDetailsModal()">
+  <div class="details-modal-content" *ngIf="selectedRecommendation">
+    <!-- Header Section -->
+    <div class="details-header">
+      <div class="detail-badge" [class]="'badge-' + selectedRecommendation.optimizationType?.toLowerCase()">
+        {{ selectedRecommendation.optimizationType }}
+      </div>
+      <h3 class="detail-title">{{ selectedRecommendation.title }}</h3>
+      <p class="detail-description">{{ selectedRecommendation.description }}</p>
+    </div>
+
+    <!-- Resource Information -->
+    <div class="details-section">
+      <h4 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"/>
+        </svg>
+        Resource Information
+      </h4>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-label">Resource ID</span>
+          <span class="info-value">{{ selectedRecommendation.resourceId }}</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Resource Type</span>
+          <span class="info-value">{{ selectedRecommendation.resourceType }}</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Region</span>
+          <span class="info-value">{{ selectedRecommendation.region || authService.selectedProfile()?.region }}</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Priority</span>
+          <span class="info-value priority" [class]="'priority-' + selectedRecommendation.priority?.toLowerCase()">
+            {{ selectedRecommendation.priority }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Configuration Comparison -->
+    <div class="details-section">
+      <h4 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M8 5a1 1 0 100 2h5.586l-1.293 1.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L13.586 5H8zM12 15a1 1 0 100-2H6.414l1.293-1.293a1 1 0 10-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L6.414 15H12z"/>
+        </svg>
+        Configuration Comparison
+      </h4>
+      <div class="comparison-grid">
+        <div class="comparison-card current">
+          <div class="comparison-header">
+            <span class="comparison-label">Current Configuration</span>
+          </div>
+          <div class="comparison-content">
+            {{ selectedRecommendation.currentConfiguration }}
+          </div>
+        </div>
+        <div class="comparison-arrow">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
+            <path d="M16 4l12 12-12 12v-8H4v-8h12V4z"/>
+          </svg>
+        </div>
+        <div class="comparison-card recommended">
+          <div class="comparison-header">
+            <span class="comparison-label">Recommended Configuration</span>
+          </div>
+          <div class="comparison-content">
+            {{ selectedRecommendation.recommendedConfiguration }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost Impact -->
+    <div class="details-section">
+      <h4 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z"/>
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clip-rule="evenodd"/>
+        </svg>
+        Cost Impact
+      </h4>
+      <div class="cost-grid">
+        <div class="cost-card savings">
+          <div class="cost-label">Monthly Savings</div>
+          <div class="cost-value">{{ formatCurrency(selectedRecommendation.monthlySavings) }}</div>
+        </div>
+        <div class="cost-card annual">
+          <div class="cost-label">Annual Savings</div>
+          <div class="cost-value">{{ formatCurrency(selectedRecommendation.annualSavings) }}</div>
+        </div>
+        <div class="cost-card three-year">
+          <div class="cost-label">3-Year Savings</div>
+          <div class="cost-value">{{ formatCurrency((selectedRecommendation.annualSavings || 0) * 3) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confidence & Risk -->
+    <div class="details-section">
+      <h4 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+        </svg>
+        Confidence & Risk Assessment
+      </h4>
+      <div class="confidence-grid">
+        <div class="confidence-card">
+          <div class="confidence-label">Overall Confidence</div>
+          <div class="confidence-meter">
+            <div class="confidence-bar">
+              <div class="confidence-fill" [style.width.%]="selectedRecommendation.confidenceScore?.overallScore || 0"></div>
+            </div>
+            <span class="confidence-percentage">{{ selectedRecommendation.confidenceScore?.overallScore || 0 }}%</span>
+          </div>
+          <div class="confidence-level" [class]="'level-' + (selectedRecommendation.confidenceScore?.confidenceLevel?.toLowerCase() || 'medium')">
+            {{ selectedRecommendation.confidenceScore?.confidenceLevel || 'MEDIUM' }}
+          </div>
+        </div>
+        <div class="risk-info">
+          <div class="risk-item">
+            <span class="risk-label">Risk Level</span>
+            <span class="risk-badge" [class]="'risk-' + selectedRecommendation.riskLevel?.toLowerCase()">
+              {{ selectedRecommendation.riskLevel }}
+            </span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Implementation Complexity</span>
+            <span class="complexity-badge">{{ selectedRecommendation.complexity }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Implementation Details -->
+    <div class="details-section" *ngIf="selectedRecommendation.implementation">
+      <h4 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
+          <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
+        </svg>
+        Implementation Steps
+      </h4>
+      <div class="implementation-content">
+        <pre class="implementation-text">{{ selectedRecommendation.implementation }}</pre>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="modal-actions">
+      <button class="action-btn secondary" (click)="closeDetailsModal()">Close</button>
+      <button class="action-btn primary" (click)="closeDetailsModal(); simulate(selectedRecommendation)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M10 3.5a1.5 1.5 0 013 0V4a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-.5a1.5 1.5 0 000 3h.5a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-.5a1.5 1.5 0 00-3 0v.5a1 1 0 01-1 1H6a1 1 0 01-1-1v-3a1 1 0 00-1-1h-.5a1.5 1.5 0 010-3H4a1 1 0 001-1V6a1 1 0 011-1h3a1 1 0 001-1v-.5z"/>
+        </svg>
+        Simulate This Recommendation
+      </button>
+    </div>
+  </div>
+</app-modal>
+
+<!-- Simulate Modal -->
+<app-modal
+  [isOpen]="isSimulateModalOpen"
+  [title]="'Simulation Results'"
+  [size]="'large'"
+  (closeModal)="closeSimulateModal()">
+  <div class="simulate-modal-content">
+    <!-- Loading State -->
+    <div class="simulation-loading" *ngIf="isSimulating">
+      <div class="spinner-large"></div>
+      <h3>Running Simulation...</h3>
+      <p>Analyzing resource configuration and calculating projected impact</p>
+    </div>
+
+    <!-- Simulation Results -->
+    <div class="simulation-results" *ngIf="!isSimulating && simulationResult">
+      <!-- Success Message -->
+      <div class="simulation-success" *ngIf="simulationResult.success">
+        <div class="success-icon">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="22" fill="#10b981" opacity="0.1"/>
+            <path d="M14 24l8 8 16-16" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>{{ simulationResult.message || 'Simulation Completed Successfully' }}</h3>
+      </div>
+
+      <!-- Error Message -->
+      <div class="simulation-error" *ngIf="!simulationResult.success">
+        <div class="error-icon">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="22" fill="#ef4444" opacity="0.1"/>
+            <path d="M24 14v16M24 34h.01" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3>Simulation Failed</h3>
+        <p class="error-message">{{ simulationResult.error || 'Unknown error occurred' }}</p>
+      </div>
+
+      <!-- Simulation Details -->
+      <div class="simulation-details" *ngIf="simulationResult.success && simulationResult.simulation">
+        <!-- Current vs Projected State -->
+        <div class="state-comparison">
+          <div class="state-card current-state">
+            <h4>Current State</h4>
+            <div class="state-metrics">
+              <div class="metric-item">
+                <span class="metric-label">Monthly Cost</span>
+                <span class="metric-value">{{ formatCurrency(simulationResult.simulation.currentState?.monthlyCost) }}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Performance</span>
+                <span class="metric-value">{{ simulationResult.simulation.currentState?.performance }}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Utilization</span>
+                <span class="metric-value">{{ simulationResult.simulation.currentState?.utilization }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="state-arrow">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="#10b981">
+              <path d="M20 5l15 15-15 15v-10H5v-10h15V5z"/>
+            </svg>
+          </div>
+
+          <div class="state-card projected-state">
+            <h4>Projected State</h4>
+            <div class="state-metrics">
+              <div class="metric-item">
+                <span class="metric-label">Monthly Cost</span>
+                <span class="metric-value savings">{{ formatCurrency(simulationResult.simulation.projectedState?.monthlyCost) }}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Performance</span>
+                <span class="metric-value">{{ simulationResult.simulation.projectedState?.performance }}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Utilization</span>
+                <span class="metric-value">{{ simulationResult.simulation.projectedState?.utilization }}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Impact Summary -->
+        <div class="impact-summary" *ngIf="simulationResult.simulation.impact">
+          <h4 class="impact-title">Impact Analysis</h4>
+          <div class="impact-grid">
+            <div class="impact-card highlight">
+              <div class="impact-icon">💰</div>
+              <div class="impact-label">Cost Reduction</div>
+              <div class="impact-value">{{ simulationResult.simulation.impact.costReduction }}%</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-icon">📅</div>
+              <div class="impact-label">Monthly Savings</div>
+              <div class="impact-value">{{ formatCurrency(simulationResult.simulation.impact.monthlySavings) }}</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-icon">📊</div>
+              <div class="impact-label">Annual Savings</div>
+              <div class="impact-value">{{ formatCurrency(simulationResult.simulation.impact.annualSavings) }}</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-icon">⚡</div>
+              <div class="impact-label">Performance Impact</div>
+              <div class="impact-value">{{ simulationResult.simulation.impact.performanceImpact }}</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-icon">⚠️</div>
+              <div class="impact-label">Risk Level</div>
+              <div class="impact-value" [class]="'risk-' + simulationResult.simulation.impact.riskLevel?.toLowerCase()">
+                {{ simulationResult.simulation.impact.riskLevel }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recommendation Details -->
+        <div class="recommendation-info" *ngIf="simulationResult.simulation.recommendation">
+          <h4 class="recommendation-title">Recommendation</h4>
+          <div class="recommendation-details">
+            <div class="recommendation-item">
+              <strong>Action:</strong>
+              <p>{{ simulationResult.simulation.recommendation.action }}</p>
+            </div>
+            <div class="recommendation-item">
+              <strong>Rollback Plan:</strong>
+              <p>{{ simulationResult.simulation.recommendation.rollbackPlan }}</p>
+            </div>
+            <div class="recommendation-item">
+              <strong>Estimated Downtime:</strong>
+              <p>{{ simulationResult.simulation.recommendation.estimatedDowntime }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="modal-actions">
+        <button class="action-btn secondary" (click)="closeSimulateModal()">Close</button>
+        <button class="action-btn primary" *ngIf="simulationResult.success">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+          </svg>
+          Apply Recommendation (Coming Soon)
+        </button>
+      </div>
+    </div>
+  </div>
+</app-modal>
